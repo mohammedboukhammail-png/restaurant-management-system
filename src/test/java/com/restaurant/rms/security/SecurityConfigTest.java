@@ -88,7 +88,7 @@ class SecurityConfigTest {
         void adminDashboardRedirectsToLogin() throws Exception {
             mockMvc.perform(get("/admin/dashboard"))
                    .andExpect(status().is3xxRedirection())
-                   .andExpect(redirectedUrlPattern("**/login"));
+                   .andExpect(redirectedUrl("/login"));
         }
 
         @Test
@@ -147,7 +147,8 @@ class SecurityConfigTest {
         @DisplayName("WAITER is forbidden from /admin/**")
         void waiterCannotAccessAdmin() throws Exception {
             mockMvc.perform(get("/admin/dashboard"))
-                   .andExpect(status().isForbidden());
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(redirectedUrl("/403"));   // SecurityConfig sends MVC users to the 403 page
         }
 
         @Test
@@ -155,7 +156,8 @@ class SecurityConfigTest {
         @DisplayName("WAITER is forbidden from /inventory")
         void waiterCannotAccessInventory() throws Exception {
             mockMvc.perform(get("/inventory"))
-                   .andExpect(status().isForbidden());
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(redirectedUrl("/403"));   // SecurityConfig sends MVC users to the 403 page
         }
 
         @Test
@@ -196,7 +198,8 @@ class SecurityConfigTest {
         @DisplayName("CHEF is forbidden from /admin")
         void chefCannotAccessAdmin() throws Exception {
             mockMvc.perform(get("/admin/dashboard"))
-                   .andExpect(status().isForbidden());
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(redirectedUrl("/403"));   // SecurityConfig sends MVC users to the 403 page
         }
 
         @Test
@@ -204,7 +207,8 @@ class SecurityConfigTest {
         @DisplayName("CHEF cannot create new orders (POST /orders)")
         void chefCannotPostOrders() throws Exception {
             mockMvc.perform(post("/orders").with(csrf()))
-                   .andExpect(status().isForbidden());
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(redirectedUrl("/403"));   // SecurityConfig sends MVC users to the 403 page
         }
     }
 
@@ -222,7 +226,8 @@ class SecurityConfigTest {
         void postWithoutCsrfTokenIsForbidden() throws Exception {
             // No .with(csrf()) — Spring Security's CSRF filter rejects this.
             mockMvc.perform(post("/orders"))
-                   .andExpect(status().isForbidden());
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(redirectedUrl("/403"));   // SecurityConfig sends MVC users to the 403 page
         }
 
         @Test
@@ -257,7 +262,7 @@ class SecurityConfigTest {
     class SessionManagement {
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "WAITER")
         @DisplayName("Authenticated user can access protected resource")
         void authenticatedUserCanAccess() throws Exception {
             mockMvc.perform(get("/orders"))
