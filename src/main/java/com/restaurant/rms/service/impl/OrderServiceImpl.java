@@ -12,6 +12,7 @@ import com.restaurant.rms.exception.ResourceNotFoundException;
 import com.restaurant.rms.repository.*;
 import com.restaurant.rms.service.AuditService;
 import com.restaurant.rms.service.OrderService;
+import com.restaurant.rms.service.order.OrderSearchCriteria;
 import com.restaurant.rms.service.pricing.OrderTotalCalculator;
 import com.restaurant.rms.service.support.IngredientStockManager;
 import com.restaurant.rms.util.PageUtils;
@@ -27,7 +28,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -171,14 +171,10 @@ public class OrderServiceImpl implements OrderService {
                                                  LocalDate to,
                                                  Long tableId,
                                                  Long waiterId) {
-        List<Order> all = orderRepository.findAll();
-        List<Order> filtered = all.stream()
-                .filter(o -> status   == null || o.getStatus() == status)
-                .filter(o -> tableId  == null || (o.getTable() != null && o.getTable().getId().equals(tableId)))
-                .filter(o -> waiterId == null || (o.getWaiter() != null && o.getWaiter().getId().equals(waiterId)))
-                .filter(o -> from == null || !o.getCreatedAt().toLocalDate().isBefore(from))
-                .filter(o -> to   == null || !o.getCreatedAt().toLocalDate().isAfter(to))
-                .collect(Collectors.toList());
+        OrderSearchCriteria criteria = new OrderSearchCriteria(status, from, to, tableId, waiterId);
+        List<Order> filtered = orderRepository.findAll().stream()
+                .filter(criteria)
+                .toList();
 
         return PagedResponse.from(PageUtils.paginate(filtered, pageable), this::toResponseWithItems);
     }
