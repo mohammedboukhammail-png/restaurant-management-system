@@ -134,6 +134,21 @@ My GitHub Actions workflow (\code{.github/workflows/ci.yml}) runs on every push 
 JDK~17, starts a MySQL service container, builds the project and runs all the tests, and uploads the test and
 coverage reports. A second job builds the Docker image, so a broken \code{Dockerfile} is detected immediately.
 
+The pipeline proved useful straight away. Its first runs showed that the original project still had
+problems that nobody had noticed, because the tests had never been run automatically:
+\begin{itemize}
+  \item \code{ReservationApiController} called \code{findAvailableTables}, a method lost in the truncated files,
+        so the build failed. I restored it and made it share the availability query with \code{findAvailableTable}.
+  \item 21 of the 137 existing tests failed. Some revealed real bugs, which I fixed:
+        the menu and order-form templates used property names that do not exist on \code{MenuItemResponse};
+        the order form crashed when it was shown again after a validation error; and the REST API answered
+        \code{500} instead of \code{403}/\code{401} for access-denied and wrong-password errors.
+  \item The other failures came from the tests themselves: the controller tests ran without the
+        application's security rules, some expected a \code{403} status where the application redirects to
+        its \code{/403} page, and two tests had incomplete Mockito setups. I corrected them so that they check
+        the real behaviour, and added a test for the locked-account case.
+\end{itemize}
+
 \subsection*{Clean code}
 \begin{itemize}
   \item Clearer names: \code{consume} and \code{release} instead of \code{deductInventory} and \code{restoreInventoryForItem}.
