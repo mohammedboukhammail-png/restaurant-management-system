@@ -35,14 +35,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(OrderApiController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, WebLayerTestSecurityConfig.class})
 @DisplayName("OrderApiController web-layer tests")
 class OrderApiControllerTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @MockBean  OrderService orderService;
-    @MockBean  OrderSecurityService orderSecurityService;  // bean used in SpEL
+    @MockBean(name = "orderSecurityService")  // name used in @PreAuthorize SpEL
+    OrderSecurityService orderSecurityService;
 
     // ── POST /api/v1/orders ───────────────────────────────────────────────
 
@@ -135,7 +136,8 @@ class OrderApiControllerTest {
     @WithMockUser(username = "manager1", roles = {"MANAGER"})
     @DisplayName("DELETE /api/v1/orders/{id} returns 204")
     void testCancelOrder_returns204() throws Exception {
-        doNothing().when(orderService).cancelOrder(100L, null);
+        // cancelOrder returns the cancelled order, so it cannot be stubbed with doNothing()
+        when(orderService.cancelOrder(100L, null)).thenReturn(null);
 
         mockMvc.perform(delete("/api/v1/orders/100").with(csrf()))
                 .andExpect(status().isNoContent());
