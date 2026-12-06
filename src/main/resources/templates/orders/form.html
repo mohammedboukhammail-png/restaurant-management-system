@@ -46,12 +46,12 @@
 
         <div th:each="item : ${menuItems.content}"
              class="menu-card"
-             th:classappend="${!item.available} ? 'unavailable'"
+             th:classappend="${!item.isAvailable} ? 'unavailable'"
              th:attr="data-category=${item.categoryId},
                       data-name=${item.name},
                       data-id=${item.id},
                       data-price=${item.price},
-                      data-available=${item.available}">
+                      data-available=${item.isAvailable}">
 
           <!-- Image or placeholder -->
           <img th:if="${item.imageUrl != null and !#strings.isEmpty(item.imageUrl)}"
@@ -64,19 +64,19 @@
 
             <!-- Dietary icons -->
             <div class="dietary-icons">
-              <span class="dietary-icon" th:if="${item.vegetarian}">&#127807; Veg</span>
-              <span class="dietary-icon" th:if="${item.vegan}">&#127807;&#127807; Vegan</span>
-              <span class="dietary-icon" th:if="${item.glutenFree}">GF</span>
+              <span class="dietary-icon" th:if="${item.isVegetarian}">&#127807; Veg</span>
+              <span class="dietary-icon" th:if="${item.isVegan}">&#127807;&#127807; Vegan</span>
+              <span class="dietary-icon" th:if="${item.isGlutenFree}">GF</span>
             </div>
 
             <div class="menu-card-price" th:text="'RM ' + ${#numbers.formatDecimal(item.price, 1, 2)}">RM 0.00</div>
             <button class="btn btn-primary btn-sm"
-                    th:if="${item.available}"
+                    th:if="${item.isAvailable}"
                     th:attr="onclick='addToCart(' + ${item.id} + ', \'' + ${item.name} + '\', ' + ${item.price} + ')'"
                     style="margin-top:auto;">
               + Add
             </button>
-            <span th:if="${!item.available}" class="badge badge-neutral">Unavailable</span>
+            <span th:if="${!item.isAvailable}" class="badge badge-neutral">Unavailable</span>
           </div>
         </div>
 
