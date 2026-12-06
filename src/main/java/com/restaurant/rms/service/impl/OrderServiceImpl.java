@@ -14,11 +14,10 @@ import com.restaurant.rms.service.AuditService;
 import com.restaurant.rms.service.OrderService;
 import com.restaurant.rms.service.pricing.OrderTotalCalculator;
 import com.restaurant.rms.service.support.IngredientStockManager;
+import com.restaurant.rms.util.PageUtils;
 import com.restaurant.rms.websocket.WebSocketEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,11 +180,7 @@ public class OrderServiceImpl implements OrderService {
                 .filter(o -> to   == null || !o.getCreatedAt().toLocalDate().isAfter(to))
                 .collect(Collectors.toList());
 
-        int start = (int) pageable.getOffset();
-        int end   = Math.min(start + pageable.getPageSize(), filtered.size());
-        List<Order> pageContent = start < filtered.size() ? filtered.subList(start, end) : List.of();
-        Page<Order> page = new PageImpl<>(pageContent, pageable, filtered.size());
-        return PagedResponse.from(page, this::toResponseWithItems);
+        return PagedResponse.from(PageUtils.paginate(filtered, pageable), this::toResponseWithItems);
     }
 
     @Override

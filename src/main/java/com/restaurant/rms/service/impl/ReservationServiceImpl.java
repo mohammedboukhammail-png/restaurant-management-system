@@ -15,10 +15,9 @@ import com.restaurant.rms.repository.ReservationRepository;
 import com.restaurant.rms.repository.RestaurantTableRepository;
 import com.restaurant.rms.repository.UserRepository;
 import com.restaurant.rms.service.ReservationService;
+import com.restaurant.rms.util.PageUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -152,13 +151,7 @@ public class ReservationServiceImpl implements ReservationService {
                 .filter(r -> status == null || r.getStatus() == status)
                 .collect(Collectors.toList());
 
-        int start = (int) pageable.getOffset();
-        int end   = Math.min(start + pageable.getPageSize(), filtered.size());
-        List<Reservation> pageContent = start < filtered.size()
-                ? filtered.subList(start, end) : List.of();
-
-        Page<Reservation> page = new PageImpl<>(pageContent, pageable, filtered.size());
-        return PagedResponse.from(page, ReservationResponse::from);
+        return PagedResponse.from(PageUtils.paginate(filtered, pageable), ReservationResponse::from);
     }
 
     @Override
@@ -172,11 +165,7 @@ public class ReservationServiceImpl implements ReservationService {
     public PagedResponse<ReservationResponse> findByCustomer(Long customerId, Pageable pageable) {
         List<Reservation> all =
                 reservationRepository.findByCustomerIdOrderByReservedDateDesc(customerId);
-        int start = (int) pageable.getOffset();
-        int end   = Math.min(start + pageable.getPageSize(), all.size());
-        List<Reservation> pageContent = start < all.size() ? all.subList(start, end) : List.of();
-        Page<Reservation> page = new PageImpl<>(pageContent, pageable, all.size());
-        return PagedResponse.from(page, ReservationResponse::from);
+        return PagedResponse.from(PageUtils.paginate(all, pageable), ReservationResponse::from);
     }
 
     private Reservation getOrThrow(Long id) {
