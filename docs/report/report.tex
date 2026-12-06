@@ -1,0 +1,165 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.25}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{Refactoring Report}\\[2pt]\large Restaurant Management System}
+\author{Mohammed Boukham\\ \small UM6P -- Software Engineering}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\sloppy
+
+\section{Introduction}
+
+For this project I refactored a Restaurant Management System written in Java 17 with Spring Boot 3.2.
+The application manages the menu, orders, the kitchen display, the inventory, reservations, billing and reports.
+It already had a layered structure, a REST API documented with Swagger and some unit tests.
+
+My goal was to improve the internal quality of the code \textbf{without changing what the application does},
+and to add the practices that were missing: containerisation, a CI/CD pipeline and UML documentation.
+
+\section{My approach}
+
+I worked in small steps, always with the same loop:
+
+\begin{enumerate}
+  \item \textbf{Find a code smell.} I started with the biggest and most central class,
+        \code{OrderServiceImpl} (349 lines).
+  \item \textbf{Protect the behaviour with tests.} I kept the existing tests working and wrote a test
+        for every piece of code I extracted.
+  \item \textbf{Apply one refactoring per commit}, with a commit message that explains \emph{why}.
+  \item \textbf{Move on} only when the code was consistent again.
+\end{enumerate}
+
+Keeping one change per commit makes the history easy to read: \code{git log --oneline} shows every step.
+
+\subsection*{The first problem I found: the project did not compile}
+
+Before doing any design work, I noticed that the last ``bug fix'' commit of the original repository
+(\code{b5b20c3}) had \textbf{cut off the end of 165 Java files}, of \code{pom.xml} and of some resources,
+and had filled other files with NUL bytes. For example, \code{OrderStatus.java} stopped in the middle of a
+comment, so the enum was never closed.
+
+My first commit repairs this. I compared every file with its last complete version (\code{f570ff7}).
+When the old file simply continued the new one, I restored the missing end. When both versions contained
+real changes, I kept the new content and only appended the missing part, so the real fixes of
+\code{b5b20c3} were not lost.
+
+\section{Code smells and refactorings}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.4cm}LLL@{}}
+\toprule
+\# & \textbf{Code smell} & \textbf{Refactoring I applied} & \textbf{Result} \\
+\midrule
+1 & 165 truncated files, project does not build & Restored the missing endings, removed NUL bytes & The project builds again \\
+2 & Order state machine written as a \code{switch} inside the service, plus an unused constant & \emph{Move method}: rules moved into the \code{OrderStatus} enum & Rules live with the data and are tested without Spring \\
+3 & Two almost identical loops to remove and restore stock & \emph{Extract class}: \code{IngredientStockManager} (\code{consume}, \code{release}) & One implementation; every ingredient is checked before stock changes \\
+4 & Tax rate hard-coded twice (\code{0.10} in the service, \code{1.10} in a DTO) & \emph{Strategy}: \code{TaxPolicy}, \code{PercentageTaxPolicy}, \code{OrderTotalCalculator} & One source of truth, new rules need no change in callers \\
+5 & \code{createOrder}: 60 lines with numbered comments; its item-creation code copied in \code{addItemToOrder} & \emph{Extract method}: \code{addLine}, \code{findAvailableMenuItem}, \code{findUsableTable} & Short methods that read like the business process \\
+6 & Same pagination code copied in three methods & \emph{Extract utility}: \code{PageUtils.paginate} & One tested implementation \\
+7 & Five inline filters in \code{findAll} & \emph{Parameter object}: \code{OrderSearchCriteria} (a \code{Predicate<Order>}) & Each filter has a name and a test \\
+8 & Real database password committed in \code{application.properties} & Moved configuration to environment variables & No secrets in Git; same jar runs locally, in Docker and in CI \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+After these changes \code{OrderServiceImpl} went from 349 to 293 lines. More importantly, it now only
+coordinates the order workflow; the rules it used to contain are in small classes that I can test on their own.
+
+\section{How I applied the best practices}
+
+\subsection*{SOLID principles}
+\begin{itemize}
+  \item \textbf{Single Responsibility:} the order service used to handle the state machine, the stock, the tax,
+        the filters and the pagination. Each of these now has its own class.
+  \item \textbf{Open/Closed:} a new tax rule is a new \code{TaxPolicy} implementation. The calculator and the
+        service do not change. One of my tests plugs in a zero-rate policy to show it.
+  \item \textbf{Liskov Substitution:} any \code{TaxPolicy} can replace \code{PercentageTaxPolicy}, because the
+        calculator only relies on the interface contract.
+  \item \textbf{Interface Segregation:} \code{TaxPolicy} only has the two methods its clients need, and I kept
+        the existing service interfaces small and role-specific.
+  \item \textbf{Dependency Inversion:} the service receives its collaborators through its constructor, and the
+        calculator depends on the \code{TaxPolicy} abstraction, wired in \code{PricingConfig}.
+\end{itemize}
+
+\subsection*{Design patterns}
+I only used patterns where they solve a real problem in this code:
+\begin{itemize}
+  \item \textbf{State} (enum-based) in \code{OrderStatus}: each status knows its allowed next statuses.
+  \item \textbf{Strategy} for the tax: \code{TaxPolicy} used by \code{OrderTotalCalculator}.
+  \item \textbf{Specification} with \code{OrderSearchCriteria}, which combines optional filters.
+  \item Already present and kept: \textbf{Builder} (Lombok), \textbf{Repository} (Spring Data JPA) and \textbf{DTO}.
+\end{itemize}
+
+\subsection*{Test-Driven Development}
+Every extracted class comes with its own unit test, committed in the same step: I described the expected
+behaviour in a test, moved the code until it passed, then cleaned it up. My new test classes are
+\code{OrderStatusTest} (parameterised tests for every transition), \code{IngredientStockManagerTest},
+\code{OrderTotalCalculatorTest}, \code{OrderSearchCriteriaTest} and \code{PageUtilsTest}. I also updated
+\code{OrderServiceTest} and added cases for unavailable menu items, editing an order that is already being
+prepared, freeing the table on completion and cancelling a pending order. JaCoCo generates the coverage report.
+
+\subsection*{Containerisation}
+I added a multi-stage \code{Dockerfile}: Maven builds the jar in the first stage, and the second stage runs it
+on a small JRE image as a non-root user. \code{docker-compose.yml} starts MySQL and the application together
+with one command; the application waits for the database health check.
+
+\subsection*{API}
+The application already had a versioned REST API (\code{/api/v1/...}) documented with OpenAPI/Swagger and a
+Postman collection. I kept every endpoint unchanged: because the service interfaces stayed the same, the
+controllers did not need to change.
+
+\subsection*{CI/CD}
+My GitHub Actions workflow (\code{.github/workflows/ci.yml}) runs on every push and pull request. It sets up
+JDK~17, starts a MySQL service container, builds the project and runs all the tests, and uploads the test and
+coverage reports. A second job builds the Docker image, so a broken \code{Dockerfile} is detected immediately.
+
+\subsection*{Clean code}
+\begin{itemize}
+  \item Clearer names: \code{consume} and \code{release} instead of \code{deductInventory} and \code{restoreInventoryForItem}.
+  \item Small focused functions: \code{createOrder} is now a short sequence of named steps.
+  \item No duplication: item creation, stock updates, pagination and the tax rule each exist once.
+  \item No dead code: I removed an unused constant and unused imports.
+\end{itemize}
+
+\subsection*{UML}
+The file \code{docs/UML.md} contains my diagrams, rendered directly by GitHub: the layered architecture,
+the domain model, the order service before and after the refactoring, the order state diagram, the
+``create order'' sequence diagram and the deployment view.
+
+\section{Limitations and next steps}
+\begin{itemize}
+  \item Orders are still filtered and paginated in memory. The next step would be to turn
+        \code{OrderSearchCriteria} into a JPA \code{Specification} so the database does the work.
+  \item WebSocket notifications and audit logging are still called directly from the order service.
+        Publishing domain events (Observer pattern) would decouple them.
+  \item \code{RmsApplicationTests} needs MySQL because it uses the \code{dev} profile; moving it to the H2
+        \code{test} profile would make it faster.
+\end{itemize}
+
+\section{Conclusion}
+This project taught me to refactor in small, safe steps: find a smell, protect it with tests, change one thing,
+and commit. The code is now easier to read, to test and to extend, and the repository can be built, tested and
+run automatically with Docker and GitHub Actions.
+
+\end{document}

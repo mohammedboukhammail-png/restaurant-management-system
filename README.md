@@ -4,7 +4,7 @@ A full-stack restaurant operations platform built with **Spring Boot 3.2** and *
 
 > **Refactoring project.** This repository is a refactored version of the original
 > application. The changes are made in small, focused commits (see `git log`) and
-> are explained in [`docs/REFACTORING_REPORT.md`](docs/REFACTORING_REPORT.md).
+> are explained in the report [`docs/report/report.pdf`](docs/report/report.pdf) (LaTeX source: `docs/report/report.tex`).
 > UML diagrams are in [`docs/UML.md`](docs/UML.md).
 
 ---
@@ -295,7 +295,7 @@ src/
 Dockerfile                 # Multi-stage image build
 docker-compose.yml         # App + MySQL
 docs/UML.md                # UML diagrams (Mermaid)
-docs/REFACTORING_REPORT.md # What was refactored and why
+docs/report/               # Refactoring report (LaTeX source + PDF)
 ```
 
 ---
