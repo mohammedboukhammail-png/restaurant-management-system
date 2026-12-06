@@ -2,6 +2,11 @@
 
 A full-stack restaurant operations platform built with **Spring Boot 3.2** and **Java 17**. It handles the complete restaurant workflow: menu management, real-time order processing, kitchen display, inventory tracking, table reservations, billing, management reporting, and a customer-facing self-service panel — all from a single deployable JAR.
 
+> **Refactoring project.** This repository is a refactored version of the original
+> application. The changes are made in small, focused commits (see `git log`) and
+> are explained in [`docs/REFACTORING_REPORT.md`](docs/REFACTORING_REPORT.md).
+> UML diagrams are in [`docs/UML.md`](docs/UML.md).
+
 ---
 
 ## Features
@@ -38,6 +43,32 @@ A full-stack restaurant operations platform built with **Spring Boot 3.2** and *
 | Testing | JUnit 5, Mockito, Spring Boot Test, MockMvc |
 | Build tool | Maven 3.9 |
 | Dev tooling | Lombok, Spring Boot DevTools |
+| Containers | Docker (multi-stage build), Docker Compose |
+| CI | GitHub Actions |
+
+---
+
+## Quick start with Docker (recommended)
+
+The only requirement is [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
+
+```bash
+git clone <this-repository-url>
+cd restaurant-management-system
+docker compose up --build
+```
+
+This starts two containers: MySQL 8 (`db`) and the application (`app`). When the logs show
+`Started RmsApplication`, open **http://localhost:8080** and log in with one of the
+[default accounts](#6-default-credentials).
+
+To use your own database password, create a `.env` file (it is git-ignored):
+
+```bash
+echo "DB_PASSWORD=choose_a_password" > .env
+```
+
+Stop everything with `docker compose down` (add `-v` to also delete the database volume).
 
 ---
 
@@ -68,14 +99,23 @@ GRANT ALL PRIVILEGES ON restaurant_db.* TO 'rms_user'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-### 3. Configure `application.properties`
+### 3. Configure the database connection
 
-Open `src/main/resources/application.properties` and update these values:
+No password is stored in the code. The connection is read from environment variables:
 
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/restaurant_db?useSSL=false&serverTimezone=UTC
-spring.datasource.username=rms_user
-spring.datasource.password=your_secure_password
+| Variable | Default | Meaning |
+|---|---|---|
+| `DB_URL` | `jdbc:mysql://localhost:3306/restaurant_db?...` | JDBC URL |
+| `DB_USERNAME` | `root` | Database user |
+| `DB_PASSWORD` | *(empty)* | Database password |
+| `SPRING_PROFILES_ACTIVE` | `dev` | Spring profile |
+
+```bash
+# macOS / Linux
+export DB_USERNAME=rms_user
+export DB_PASSWORD=your_secure_password
+# Windows PowerShell
+$env:DB_USERNAME="rms_user"; $env:DB_PASSWORD="your_secure_password"
 ```
 
 All other defaults work for local development. The schema is created automatically on first run via `schema.sql` (`spring.sql.init.mode=always`).
@@ -148,6 +188,32 @@ mvn test -Dtest=OrderIntegrationTest -DfailIfNoTests=false
 
 Integration tests under `src/test/java/.../integration/` are annotated `@Disabled` and require a running MySQL instance with the `test` profile. Remove `@Disabled` to run them locally.
 
+`RmsApplicationTests` starts the whole application with the `dev` profile, so it needs MySQL too
+(set `DB_PASSWORD` first, or start only the database with `docker compose up db`).
+
+Unit tests added during the refactoring need no database at all:
+
+| Test class | What it checks |
+|---|---|
+| `OrderStatusTest` | Legal / illegal order status transitions, terminal and editable states |
+| `IngredientStockManagerTest` | Stock is consumed and released per portion; nothing changes on a shortage |
+| `OrderTotalCalculatorTest` | Subtotal, 10 % tax, pluggable tax policies |
+| `OrderSearchCriteriaTest` | Status, table, waiter and date filters |
+| `PageUtilsTest` | In-memory pagination edge cases |
+| `OrderServiceTest` | Order workflow using the extracted collaborators |
+
+---
+
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+1. **build-and-test**: sets up JDK 17, starts a MySQL service container, runs `mvn -B package`
+   (compiles and runs all tests) and uploads the Surefire and JaCoCo reports as build artifacts.
+2. **docker**: builds the Docker image to make sure the `Dockerfile` stays valid.
+
+Results are visible in the **Actions** tab of the GitHub repository.
+
 ---
 
 ## API Documentation
@@ -188,7 +254,7 @@ Two files are included in the project root:
 src/
 ├── main/
 │   ├── java/com/restaurant/rms/
-│   │   ├── config/          # SecurityConfig, WebSocketConfig, OpenApiConfig, DataInitializer
+│   │   ├── config/          # SecurityConfig, WebSocketConfig, OpenApiConfig, PricingConfig, DataInitializer
 │   │   ├── controller/
 │   │   │   ├── api/         # REST controllers (MenuItemApiController, OrderApiController, ...)
 │   │   │   ├── CustomerController.java   # Customer panel (CUSTOMER role)
@@ -202,8 +268,11 @@ src/
 │   │   ├── repository/      # Spring Data JPA repositories with custom @Query methods
 │   │   ├── security/        # UserPrincipal, UserDetailsServiceImpl, OrderSecurityService
 │   │   ├── service/         # Service interfaces
-│   │   │   └── impl/        # Service implementations (@Service, @Transactional)
-│   │   ├── util/            # AuditDiffUtil, entity-to-DTO mappers
+│   │   │   ├── impl/        # Service implementations (@Service, @Transactional)
+│   │   │   ├── order/       # OrderSearchCriteria (order list filters)
+│   │   │   ├── pricing/     # TaxPolicy strategy, PercentageTaxPolicy, OrderTotalCalculator
+│   │   │   └── support/     # IngredientStockManager (stock consumed / released by orders)
+│   │   ├── util/            # AuditDiffUtil, PageUtils, entity-to-DTO mappers
 │   │   └── websocket/       # WebSocketEventPublisher, STOMP message types
 │   └── resources/
 │       ├── static/          # CSS, JS, images
@@ -216,10 +285,17 @@ src/
     ├── java/com/restaurant/rms/
     │   ├── controller/      # @WebMvcTest controller tests
     │   ├── integration/     # @SpringBootTest full-context tests (@Disabled by default)
-    │   ├── service/         # @ExtendWith(MockitoExtension) unit tests
-    │   └── util/            # TestDataFactory — shared test data builders
+    │   ├── entity/enums/    # OrderStatusTest (state machine)
+    │   ├── service/         # @ExtendWith(MockitoExtension) unit tests (+ pricing/, order/, support/)
+    │   └── util/            # TestDataFactory, PageUtilsTest
     └── resources/
         └── application-test.properties   # H2 in-memory config for test profile
+
+.github/workflows/ci.yml   # CI pipeline (build, tests, Docker image)
+Dockerfile                 # Multi-stage image build
+docker-compose.yml         # App + MySQL
+docs/UML.md                # UML diagrams (Mermaid)
+docs/REFACTORING_REPORT.md # What was refactored and why
 ```
 
 ---
@@ -241,7 +317,7 @@ src/
 
 ## Database ER Diagram
 
-The ER diagram is available at `docs/er-diagram.png` (generate from IntelliJ: **Database** tool window → right-click schema → **Diagrams → Show Visualization**).
+The domain class diagram is in [`docs/UML.md`](docs/UML.md#2-domain-model).
 
 Key relationships:
 - `orders` → `restaurant_tables` (many-to-one)
@@ -264,7 +340,7 @@ Key relationships:
 
 - **Inventory deduction at order creation** — deducting stock when the order is placed (not when it's served) provides immediate feedback if stock is insufficient and prevents over-selling.
 
-- **State-machine validation in the service layer** — order status transitions (e.g. PENDING → CONFIRMED → PREPARING) are enforced by a `switch` expression in `OrderServiceImpl.validateTransition()`, keeping the rules in one auditable place.
+- **State-machine validation in the service layer** — order status transitions (e.g. PENDING → CONFIRMED → PREPARING) are defined by the `OrderStatus` enum itself (`allowedNextStatuses()`, `canTransitionTo()`), keeping the rules in one auditable, unit-tested place.
 
 ---
 
