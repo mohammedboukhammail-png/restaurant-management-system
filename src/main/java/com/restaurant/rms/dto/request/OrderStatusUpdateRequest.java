@@ -13,4 +13,5 @@ public class OrderStatusUpdateRequest {
     @NotNull(message = "Status is required")
     private OrderStatus status;
 
-    private St
+    private String reason;
+}

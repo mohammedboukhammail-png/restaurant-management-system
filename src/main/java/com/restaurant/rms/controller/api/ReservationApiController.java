@@ -96,4 +96,27 @@ public class ReservationApiController {
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
     @Operation(summary = "Get reservation by ID")
     public ResponseEntity<ReservationResponse> getById(@PathVariable Long id) {
-      
+        return ResponseEntity.ok(reservationService.findById(id));
+    }
+
+    @PatchMapping("/{id}/confirm")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @Operation(summary = "Confirm a reservation", description = "Transitions PENDING → CONFIRMED.")
+    public ResponseEntity<ReservationResponse> confirm(@PathVariable Long id) {
+        return ResponseEntity.ok(reservationService.confirm(id));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    @Operation(summary = "Cancel a reservation")
+    public ResponseEntity<ReservationResponse> cancel(@PathVariable Long id) {
+        return ResponseEntity.ok(reservationService.cancel(id));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @Operation(summary = "Delete / hard-cancel a reservation")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        reservationService.cancel(id);
+        return ResponseEntity.noContent().build();
+    }
+}

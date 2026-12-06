@@ -304,4 +304,42 @@ public class DataInitializer implements ApplicationRunner {
             new InvSeed("Chicken Breast",  "kg",     bd("25"),  bd("10"),  bd("7.00"),  "Meat Market"),
             new InvSeed("Beef Mince",      "kg",     bd("20"),  bd("8"),   bd("9.00"),  "Meat Market"),
             new InvSeed("Salmon Fillet",   "kg",     bd("15"),  bd("5"),   bd("14.00"), "Fish Supplies"),
-            new InvSeed("Ribeye Steak",    "kg",     bd("12"),  bd("4"),   bd("22.00"), "Meat Mark
+            new InvSeed("Ribeye Steak",    "kg",     bd("12"),  bd("4"),   bd("22.00"), "Meat Market"),
+            new InvSeed("Pasta (Penne)",   "kg",     bd("20"),  bd("5"),   bd("1.50"),  "Italian Foods"),
+            new InvSeed("Tomato Sauce",    "litre",  bd("30"),  bd("8"),   bd("2.00"),  "Italian Foods"),
+            new InvSeed("Mozzarella",      "kg",     bd("15"),  bd("5"),   bd("6.00"),  "Dairy Direct"),
+            new InvSeed("Olive Oil",       "litre",  bd("20"),  bd("5"),   bd("5.00"),  "Italian Foods"),
+            new InvSeed("Garlic",          "kg",     bd("10"),  bd("2"),   bd("3.00"),  "Veg Supplies"),
+            new InvSeed("Onions",          "kg",     bd("20"),  bd("5"),   bd("1.00"),  "Veg Supplies"),
+            new InvSeed("Potatoes",        "kg",     bd("40"),  bd("10"),  bd("0.80"),  "Veg Supplies"),
+            new InvSeed("Cream",           "litre",  bd("15"),  bd("4"),   bd("2.50"),  "Dairy Direct"),
+            new InvSeed("Coffee Beans",    "kg",     bd("10"),  bd("3"),   bd("18.00"), "Coffee World"),
+            new InvSeed("Orange Juice",    "litre",  bd("30"),  bd("10"),  bd("1.80"),  "Beverage Co"),
+            new InvSeed("Sparkling Water", "litre",  bd("50"),  bd("15"),  bd("0.60"),  "Beverage Co"),
+            new InvSeed("Chocolate",       "kg",     bd("10"),  bd("3"),   bd("8.00"),  "Choc Supplies")
+        );
+
+        int count = 0;
+        for (InvSeed s : seeds) {
+            if (!inventoryItemRepository.existsByName(s.name())) {
+                inventoryItemRepository.save(InventoryItem.builder()
+                    .name(s.name())
+                    .unit(s.unit())
+                    .currentStock(s.stock())
+                    .minimumStock(s.minStock())
+                    .costPerUnit(s.cost())
+                    .supplierName(s.supplier())
+                    .build());
+                log.info("  Seeded inventory: {}", s.name());
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // ─── helpers ─────────────────────────────────────────────────────────────
+
+    private static BigDecimal bd(String val) {
+        return new BigDecimal(val);
+    }
+}

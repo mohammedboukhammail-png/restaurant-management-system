@@ -54,4 +54,7 @@ public class ReservationResponse {
                 .status(res.getStatus())
                 .notes(res.getNotes())
                 .confirmationCode(res.getConfirmationCode())
-                .createdA
+                .createdAt(res.getCreatedAt())
+                .build();
+    }
+}

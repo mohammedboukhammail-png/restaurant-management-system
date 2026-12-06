@@ -45,4 +45,7 @@ public class MenuItemResponse {
                 .calories(item.getCalories())
                 .createdAt(item.getCreatedAt())
                 .updatedAt(item.getUpdatedAt())
-                .deletedAt(item.get
+                .deletedAt(item.getDeletedAt())
+                .build();
+    }
+}

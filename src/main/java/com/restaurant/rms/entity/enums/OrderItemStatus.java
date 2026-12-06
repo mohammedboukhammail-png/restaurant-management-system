@@ -9,4 +9,5 @@ public enum OrderItemStatus {
     PREPARING,
     READY,
     SERVED,
-    C
+    CANCELLED
+}

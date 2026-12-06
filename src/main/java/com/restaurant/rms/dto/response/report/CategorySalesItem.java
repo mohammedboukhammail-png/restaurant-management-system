@@ -8,4 +8,5 @@ public class CategorySalesItem {
     private Long categoryId;
     private String categoryName;
     private BigDecimal revenue;
-    private Long orde
+    private Long orderCount;
+}

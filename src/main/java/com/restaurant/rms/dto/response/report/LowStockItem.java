@@ -11,4 +11,5 @@ public class LowStockItem {
     private BigDecimal currentStock;
     private BigDecimal minimumStock;
     private BigDecimal deficit;
-    private String sup
+    private String supplierName;
+}

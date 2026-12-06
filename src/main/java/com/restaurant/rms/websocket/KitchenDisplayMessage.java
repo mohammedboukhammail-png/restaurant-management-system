@@ -53,4 +53,7 @@ public class KitchenDisplayMessage {
         private Long orderItemId;
         private String name;
         private Integer quantity;
-        privat
+        private String notes;
+        private String status;
+    }
+}

@@ -81,4 +81,9 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMI
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','WAITER','CHEF')")
+    public String detail(@PathVariable Long id, Model model) {
+        model.addAttribute("order", orderService.findById(id));
+        return "orders/detail";
+    }
+}

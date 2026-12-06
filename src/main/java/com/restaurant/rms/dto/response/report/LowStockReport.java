@@ -7,4 +7,5 @@ import java.util.List;
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class LowStockReport {
     private List<LowStockItem> items;
-    private int totalLowStock
+    private int totalLowStockItems;
+}

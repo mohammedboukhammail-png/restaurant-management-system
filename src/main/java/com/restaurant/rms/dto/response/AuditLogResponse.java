@@ -37,4 +37,7 @@ public class AuditLogResponse {
                 .oldValues(log.getOldValues())
                 .newValues(log.getNewValues())
                 .ipAddress(log.getIpAddress())
-                .changedAt(log.getChangedA
+                .changedAt(log.getChangedAt())
+                .build();
+    }
+}

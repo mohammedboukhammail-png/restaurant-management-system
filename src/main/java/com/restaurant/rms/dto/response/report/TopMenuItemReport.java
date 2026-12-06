@@ -9,4 +9,5 @@ public class TopMenuItemReport {
     private String menuItemName;
     private String categoryName;
     private Long totalQuantity;
-    private BigDecimal total
+    private BigDecimal totalRevenue;
+}

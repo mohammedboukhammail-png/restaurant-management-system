@@ -88,4 +88,8 @@ public class ReservationController {
             reservationService.cancel(id);
             redirectAttrs.addFlashAttribute("successMsg", "Reservation cancelled.");
         } catch (Exception ex) {
-            redirectAttrs.addFlashAttribute
+            redirectAttrs.addFlashAttribute("errorMsg", ex.getMessage());
+        }
+        return "redirect:/reservations";
+    }
+}

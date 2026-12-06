@@ -79,4 +79,7 @@ public class CustomAuthenticationSuccessHandler
             case "ROLE_WAITER"   -> "/orders";
             case "ROLE_CHEF"     -> "/kitchen";
             case "ROLE_CUSTOMER" -> "/menu";
-            def
+            default              -> "/dashboard";   // future-proof fallback
+        };
+    }
+}

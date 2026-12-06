@@ -77,4 +77,6 @@ package com.restaurant.rms.security;
  * </ul>
  */
 public final class MethodSecurityExamples {
-    // Refer
+    // Reference document only — no instances.
+    private MethodSecurityExamples() {}
+}

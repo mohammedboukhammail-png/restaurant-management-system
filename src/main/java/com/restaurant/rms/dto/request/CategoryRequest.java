@@ -15,4 +15,5 @@ public class CategoryRequest {
 
     private Integer displayOrder;
 
-    private Boolean is
+    private Boolean isActive = true;
+}

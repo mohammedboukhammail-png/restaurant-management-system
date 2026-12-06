@@ -102,4 +102,8 @@ public class MenuController {
             redirectAttrs.addFlashAttribute("successMsg", "Menu item removed.");
         } catch (Exception ex) {
             log.warn("Menu item delete failed: {}", ex.getMessage());
-            redirectA
+            redirectAttrs.addFlashAttribute("errorMsg", ex.getMessage());
+        }
+        return "redirect:/menu";
+    }
+}

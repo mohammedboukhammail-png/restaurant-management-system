@@ -11,4 +11,5 @@ public class DailySalesReport {
     private BigDecimal totalRevenue;
     private Long totalOrders;
     private BigDecimal averageOrderValue;
-    private List<CategorySalesItem> b
+    private List<CategorySalesItem> byCategory;
+}

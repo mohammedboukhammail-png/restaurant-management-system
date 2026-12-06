@@ -53,4 +53,7 @@ public interface UserService {
      *
      * @param id user ID
      * @throws com.restaurant.rms.exception.ResourceNotFoundException if not found
-     * @throws com.restaurant.rms.exception.InvalidOperationException if alread
+     * @throws com.restaurant.rms.exception.InvalidOperationException if already inactive
+     */
+    void deactivateUser(Long id);
+}

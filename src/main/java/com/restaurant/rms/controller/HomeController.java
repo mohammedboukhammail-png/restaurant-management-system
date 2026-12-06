@@ -12,4 +12,6 @@ public class HomeController {
 
     @GetMapping("/")
     public String landingPage() {
-        return "in
+        return "index";
+    }
+}

@@ -51,4 +51,6 @@ public class RegisterRequest {
     )
     private String phone;
 
-    @NotNull(me
+    @NotNull(message = "Role is required")
+    private Role role;
+}

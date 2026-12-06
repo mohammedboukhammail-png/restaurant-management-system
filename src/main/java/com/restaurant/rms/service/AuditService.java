@@ -42,4 +42,5 @@ public interface AuditService {
 
     PagedResponse<AuditLogResponse> findByUser(Long userId, Pageable pageable);
 
-    PagedResponse
+    PagedResponse<AuditLogResponse> findRecent(int limit);
+}

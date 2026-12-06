@@ -36,4 +36,6 @@ public class CustomerController {
 
     @GetMapping("/reservations")
     public String reservations() {
-        re
+        return "customer/reservations";
+    }
+}

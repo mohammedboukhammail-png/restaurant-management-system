@@ -10,4 +10,5 @@ public class CategoryRevenueDTO {
     private String categoryName;
     private Long orderCount;
     private BigDecimal totalRevenue;
-    private Double percentag
+    private Double percentageOfTotal;
+}

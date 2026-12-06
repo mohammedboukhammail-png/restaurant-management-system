@@ -81,4 +81,12 @@ public class OrderResponse {
         if (s == null) return 0;
         return switch (s) {
             case PENDING   -> 0;
-            case CONFIRM
+            case CONFIRMED -> 1;
+            case PREPARING -> 2;
+            case READY     -> 3;
+            case SERVED    -> 4;
+            case COMPLETED -> 5;
+            default        -> 0;
+        };
+    }
+}

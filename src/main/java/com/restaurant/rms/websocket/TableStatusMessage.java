@@ -19,4 +19,5 @@ public class TableStatusMessage {
     private Integer tableNumber;
     private Integer capacity;
     private TableStatus status;
-    private String lo
+    private String locationDescription;
+}

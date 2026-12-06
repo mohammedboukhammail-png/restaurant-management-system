@@ -13,4 +13,5 @@ public class AdjustStockRequest {
 
     @NotBlank(message = "Reason is required")
     @Size(max = 500)
-    private St
+    private String reason;
+}

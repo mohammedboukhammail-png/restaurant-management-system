@@ -13,4 +13,5 @@ public interface MenuItemIngredientRepository extends JpaRepository<MenuItemIngr
 
     List<MenuItemIngredient> findByInventoryItemId(Long inventoryItemId);
 
-    void deleteByMenuItemId(Long 
+    void deleteByMenuItemId(Long menuItemId);
+}

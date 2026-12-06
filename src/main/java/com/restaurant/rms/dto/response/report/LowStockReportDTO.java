@@ -12,4 +12,5 @@ public class LowStockReportDTO {
     private BigDecimal currentStock;
     private BigDecimal reorderThreshold;
     private BigDecimal deficit;
-    private String su
+    private String supplierName;
+}

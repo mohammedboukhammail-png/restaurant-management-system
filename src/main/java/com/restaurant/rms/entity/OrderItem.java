@@ -83,4 +83,8 @@ public class OrderItem extends BaseEntity {
      */
     @PrePersist
     private void snapshotPrice() {
-        if (unitPrice == null &
+        if (unitPrice == null && menuItem != null) {
+            unitPrice = menuItem.getPrice();
+        }
+    }
+}

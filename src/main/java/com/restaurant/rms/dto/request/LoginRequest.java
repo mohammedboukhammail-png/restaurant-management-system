@@ -14,4 +14,5 @@ public class LoginRequest {
 
     @NotBlank(message = "Password is required")
     @Schema(description = "Account password", example = "Admin@123", requiredMode = Schema.RequiredMode.REQUIRED)
-    private Str
+    private String password;
+}

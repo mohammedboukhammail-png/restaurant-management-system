@@ -84,4 +84,7 @@ public class CustomAuthenticationFailureHandler
             return;
         }
 
-        // Fall through to the default redirect (/login?error) for form-based
+        // Fall through to the default redirect (/login?error) for form-based logins.
+        super.onAuthenticationFailure(request, response, exception);
+    }
+}

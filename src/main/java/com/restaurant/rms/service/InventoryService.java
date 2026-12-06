@@ -75,4 +75,7 @@ public interface InventoryService {
     /**
      * Returns all items whose current stock is below their minimum threshold.
      *
-     * @return list of lo
+     * @return list of low-stock items
+     */
+    List<InventoryItemResponse> findLowStockItems();
+}

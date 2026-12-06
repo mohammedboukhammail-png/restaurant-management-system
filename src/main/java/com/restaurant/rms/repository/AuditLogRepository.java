@@ -58,4 +58,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             ORDER BY a.entityType, a.action
             """)
     List<Object[]> getActivitySummary(
-            @Param("start") LocalDateTi
+            @Param("start") LocalDateTime start,
+            @Param("end")   LocalDateTime end);
+}

@@ -8,4 +8,5 @@ import lombok.Data;
 public class OrderItemStatusUpdateRequest {
 
     @NotNull(message = "Status is required")
-    private OrderItemStatus 
+    private OrderItemStatus status;
+}

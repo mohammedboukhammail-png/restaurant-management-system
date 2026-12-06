@@ -142,4 +142,9 @@ public class CsvExportService {
         log.debug("CSV export: {} low-stock items written", items.size());
     }
 
-    // ── Helper ──────────────────────────────────────────────�
+    // ── Helper ────────────────────────────────────────────────────────────────
+
+    private String str(Object o) {
+        return o == null ? "" : o.toString();
+    }
+}

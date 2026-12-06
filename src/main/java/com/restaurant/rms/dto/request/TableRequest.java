@@ -19,4 +19,5 @@ public class TableRequest {
     private TableStatus status = TableStatus.AVAILABLE;
 
     @Size(max = 100)
-    private String lo
+    private String locationDescription;
+}

@@ -33,4 +33,7 @@ public interface ReservationService {
      *
      * @param customerId ID of the authenticated customer
      * @param pageable   pagination parameters
-     * @return
+     * @return paged list of the customer's reservations
+     */
+    PagedResponse<ReservationResponse> findByCustomer(Long customerId, Pageable pageable);
+}

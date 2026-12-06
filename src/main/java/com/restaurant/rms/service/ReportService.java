@@ -19,4 +19,5 @@ public interface ReportService {
     LowStockReport getLowStockReport();
 
     /** Export-friendly flat DTOs for CSV/PDF low-stock report. */
-    List<LowStockReportDTO> getLow
+    List<LowStockReportDTO> getLowStockReportDTOs();
+}

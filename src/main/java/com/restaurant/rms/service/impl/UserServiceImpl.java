@@ -103,4 +103,7 @@ public class UserServiceImpl implements UserService {
     }
 
     private User getUserOrThrow(Long id) {
-        return userRepository.f
+        return userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+    }
+}

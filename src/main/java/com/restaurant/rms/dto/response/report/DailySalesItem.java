@@ -7,4 +7,5 @@ import java.time.LocalDate;
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class DailySalesItem {
     private LocalDate date;
-    private BigDecimal re
+    private BigDecimal revenue;
+}

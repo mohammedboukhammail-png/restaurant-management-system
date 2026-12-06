@@ -48,4 +48,7 @@ public class TableCapacityValidator
         context.buildConstraintViolationWithTemplate(
                 String.format("Table capacity must be between %d and %d (provided: %d)",
                         min, max, value))
-               .addCon
+               .addConstraintViolation();
+        return false;
+    }
+}

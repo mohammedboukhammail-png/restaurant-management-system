@@ -176,4 +176,11 @@ public class ReservationServiceImpl implements ReservationService {
         int end   = Math.min(start + pageable.getPageSize(), all.size());
         List<Reservation> pageContent = start < all.size() ? all.subList(start, end) : List.of();
         Page<Reservation> page = new PageImpl<>(pageContent, pageable, all.size());
-        return PagedResponse.from(page,
+        return PagedResponse.from(page, ReservationResponse::from);
+    }
+
+    private Reservation getOrThrow(Long id) {
+        return reservationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation", "id", id));
+    }
+}

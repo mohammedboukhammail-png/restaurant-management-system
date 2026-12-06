@@ -48,4 +48,6 @@ public class ReportApiController {
 
     @GetMapping("/low-stock")
     public ResponseEntity<LowStockReport> lowStock() {
-        return ResponseEnti
+        return ResponseEntity.ok(reportService.getLowStockReport());
+    }
+}
