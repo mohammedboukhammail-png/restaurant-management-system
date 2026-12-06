@@ -7,12 +7,12 @@ import com.restaurant.rms.dto.response.OrderResponse;
 import com.restaurant.rms.dto.response.PagedResponse;
 import com.restaurant.rms.entity.*;
 import com.restaurant.rms.entity.enums.*;
-import com.restaurant.rms.exception.InsufficientStockException;
 import com.restaurant.rms.exception.InvalidOperationException;
 import com.restaurant.rms.exception.ResourceNotFoundException;
 import com.restaurant.rms.repository.*;
 import com.restaurant.rms.service.AuditService;
 import com.restaurant.rms.service.OrderService;
+import com.restaurant.rms.service.support.IngredientStockManager;
 import com.restaurant.rms.websocket.WebSocketEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,8 +42,7 @@ public class OrderServiceImpl implements OrderService {
     private final MenuItemRepository menuItemRepository;
     private final RestaurantTableRepository tableRepository;
     private final UserRepository userRepository;
-    private final InventoryItemRepository inventoryRepository;
-    private final MenuItemIngredientRepository ingredientRepository;
+    private final IngredientStockManager stockManager;
     private final AuditService auditService;
     private final WebSocketEventPublisher wsPublisher;
 
@@ -91,8 +90,7 @@ public class OrderServiceImpl implements OrderService {
                         "menu item '" + menuItem.getName() + "' is not available");
             }
 
-            // Deduct inventory
-            deductInventory(menuItem, itemReq.getQuantity());
+            stockManager.consume(menuItem, itemReq.getQuantity());
 
             OrderItem orderItem = OrderItem.builder()
                     .order(savedOrder)
@@ -175,7 +173,7 @@ public class OrderServiceImpl implements OrderService {
             throw new InvalidOperationException("addItem", "menu item '" + menuItem.getName() + "' is not available");
         }
 
-        deductInventory(menuItem, itemReq.getQuantity());
+        stockManager.consume(menuItem, itemReq.getQuantity());
 
         OrderItem orderItem = OrderItem.builder()
                 .order(order)
@@ -204,8 +202,7 @@ public class OrderServiceImpl implements OrderService {
             throw new InvalidOperationException("removeItem", "item does not belong to order " + orderId);
         }
 
-        // Restore inventory
-        restoreInventoryForItem(item.getMenuItem(), item.getQuantity());
+        stockManager.release(item.getMenuItem(), item.getQuantity());
 
         order.getItems().remove(item);
         orderItemRepository.delete(item);
@@ -269,33 +266,10 @@ public class OrderServiceImpl implements OrderService {
     //  Private helpers
     // ──────────────────────────────────────────────────────────────────
 
-    private void deductInventory(MenuItem menuItem, int quantity) {
-        List<MenuItemIngredient> ingredients = ingredientRepository.findByMenuItemId(menuItem.getId());
-        for (MenuItemIngredient ing : ingredients) {
-            InventoryItem stock = ing.getInventoryItem();
-            BigDecimal required = ing.getQuantity().multiply(BigDecimal.valueOf(quantity));
-            if (stock.getCurrentStock().compareTo(required) < 0) {
-                throw new InsufficientStockException(stock.getName(), required, stock.getCurrentStock());
-            }
-            stock.setCurrentStock(stock.getCurrentStock().subtract(required));
-            inventoryRepository.save(stock);
-        }
-    }
-
     private void restoreInventory(Order order) {
         List<OrderItem> items = orderItemRepository.findByOrder(order);
         for (OrderItem oi : items) {
-            restoreInventoryForItem(oi.getMenuItem(), oi.getQuantity());
-        }
-    }
-
-    private void restoreInventoryForItem(MenuItem menuItem, int quantity) {
-        List<MenuItemIngredient> ingredients = ingredientRepository.findByMenuItemId(menuItem.getId());
-        for (MenuItemIngredient ing : ingredients) {
-            InventoryItem stock = ing.getInventoryItem();
-            BigDecimal toRestore = ing.getQuantity().multiply(BigDecimal.valueOf(quantity));
-            stock.setCurrentStock(stock.getCurrentStock().add(toRestore));
-            inventoryRepository.save(stock);
+            stockManager.release(oi.getMenuItem(), oi.getQuantity());
         }
     }
 

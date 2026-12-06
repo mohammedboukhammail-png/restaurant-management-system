@@ -10,13 +10,13 @@ import com.restaurant.rms.exception.InvalidOperationException;
 import com.restaurant.rms.exception.ResourceNotFoundException;
 import com.restaurant.rms.repository.*;
 import com.restaurant.rms.service.impl.OrderServiceImpl;
+import com.restaurant.rms.service.support.IngredientStockManager;
 import com.restaurant.rms.util.TestDataFactory;
 import com.restaurant.rms.websocket.WebSocketEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -43,7 +43,7 @@ class OrderServiceTest {
     @Mock AuditService auditService;
     @Mock WebSocketEventPublisher wsPublisher;
 
-    @InjectMocks OrderServiceImpl service;
+    OrderServiceImpl service;
 
     private RestaurantTable table;
     private User waiter;
@@ -53,6 +53,11 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
+        service = new OrderServiceImpl(orderRepository, orderItemRepository, menuItemRepository,
+                tableRepository, userRepository,
+                new IngredientStockManager(ingredientRepository, inventoryRepository),
+                auditService, wsPublisher);
+
         table    = TestDataFactory.availableTable(1L);
         waiter   = TestDataFactory.waiter(5L, "waiter1");
         menuItem = TestDataFactory.menuItem(20L, "Burger");
