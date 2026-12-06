@@ -1,6 +1,7 @@
 package com.restaurant.rms.service;
 
 import com.restaurant.rms.dto.request.CreateOrderRequest;
+import com.restaurant.rms.dto.request.OrderItemRequest;
 import com.restaurant.rms.dto.request.OrderStatusUpdateRequest;
 import com.restaurant.rms.dto.response.OrderResponse;
 import com.restaurant.rms.entity.*;
@@ -197,5 +198,71 @@ class OrderServiceTest {
         // 2 × 0.200 = 0.400 restored
         assertThat(stockItem.getCurrentStock())
                 .isEqualByComparingTo(stockBefore.add(new BigDecimal("0.400")));
+    }
+
+    // ── behaviour kept / clarified by the refactoring ─────────────────────
+
+    @Test
+    @DisplayName("createOrder_unavailableMenuItem: throws and consumes no stock")
+    void testCreateOrder_unavailableMenuItem() {
+        menuItem.setIsAvailable(false);
+        CreateOrderRequest request = TestDataFactory.createOrderRequest(1L, 20L);
+
+        when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
+        when(userRepository.findById(5L)).thenReturn(Optional.of(waiter));
+        when(menuItemRepository.findById(20L)).thenReturn(Optional.of(menuItem));
+        Order shell = TestDataFactory.order(100L, table, waiter, OrderStatus.PENDING);
+        when(orderRepository.save(any())).thenReturn(shell);
+
+        assertThatThrownBy(() -> service.createOrder(request, 5L))
+                .isInstanceOf(InvalidOperationException.class)
+                .hasMessageContaining("not available");
+        verify(inventoryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("addItemToOrder_whilePreparing: order is no longer editable")
+    void testAddItem_whenOrderNotEditable() {
+        Order order = TestDataFactory.order(100L, table, waiter, OrderStatus.PREPARING);
+        when(orderRepository.findById(100L)).thenReturn(Optional.of(order));
+
+        OrderItemRequest itemReq = new OrderItemRequest();
+        itemReq.setMenuItemId(20L);
+        itemReq.setQuantity(1);
+
+        assertThatThrownBy(() -> service.addItemToOrder(100L, itemReq))
+                .isInstanceOf(InvalidOperationException.class)
+                .hasMessageContaining("cannot be edited");
+        verify(menuItemRepository, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("completeOrder: SERVED → COMPLETED frees the table")
+    void testCompleteOrder_freesTable() {
+        table.setStatus(TableStatus.OCCUPIED);
+        Order order = TestDataFactory.order(100L, table, waiter, OrderStatus.SERVED);
+        when(orderRepository.findById(100L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(orderItemRepository.findByOrder(any())).thenReturn(new ArrayList<>());
+
+        OrderResponse response = service.completeOrder(100L);
+
+        assertThat(response.getStatus()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(table.getStatus()).isEqualTo(TableStatus.AVAILABLE);
+        verify(tableRepository).save(table);
+    }
+
+    @Test
+    @DisplayName("cancelOrder_whilePending: no stock to give back")
+    void testCancelOrder_whilePending_doesNotRestoreStock() {
+        Order order = TestDataFactory.order(100L, table, waiter, OrderStatus.PENDING);
+        when(orderRepository.findById(100L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(orderItemRepository.findByOrder(any())).thenReturn(new ArrayList<>());
+
+        service.cancelOrder(100L, "guest left");
+
+        verify(ingredientRepository, never()).findByMenuItemId(any());
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
     }
 }
