@@ -36,4 +36,10 @@ public interface ReservationService {
      * @return paged list of the customer's reservations
      */
     PagedResponse<ReservationResponse> findByCustomer(Long customerId, Pageable pageable);
+
+    /**
+     * Lists the AVAILABLE tables that seat at least {@code partySize} guests and have
+     * no conflicting reservation in the two hours before or after {@code when}.
+     */
+    List<TableResponse> findAvailableTables(int partySize, LocalDateTime when);
 }

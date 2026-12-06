@@ -100,6 +100,22 @@ public class ReservationServiceImpl implements ReservationService {
      * and has no conflicting reservation in the ±2-hour window around {@code when}.
      */
     private RestaurantTable findAvailableTable(int partySize, LocalDateTime when) {
+        return availableTables(partySize, when).stream()
+                .findFirst()
+                .orElseThrow(() -> new InvalidOperationException("createReservation",
+                        "No available tables for " + partySize + " guests at that time. " +
+                        "Please choose a different date or time."));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TableResponse> findAvailableTables(int partySize, LocalDateTime when) {
+        return availableTables(partySize, when).stream()
+                .map(TableResponse::from)
+                .toList();
+    }
+
+    private List<RestaurantTable> availableTables(int partySize, LocalDateTime when) {
         LocalDateTime windowStart = when.minusHours(2);
         LocalDateTime windowEnd   = when.plusHours(2);
 
@@ -109,10 +125,7 @@ public class ReservationServiceImpl implements ReservationService {
                 .filter(t -> reservationRepository
                         .findConflictingReservations(t.getId(), windowStart, windowEnd)
                         .isEmpty())
-                .findFirst()
-                .orElseThrow(() -> new InvalidOperationException("createReservation",
-                        "No available tables for " + partySize + " guests at that time. " +
-                        "Please choose a different date or time."));
+                .toList();
     }
 
     @Override
