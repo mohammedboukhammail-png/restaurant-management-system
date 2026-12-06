@@ -3,6 +3,7 @@ package com.restaurant.rms.dto.response;
 import com.restaurant.rms.entity.Order;
 import com.restaurant.rms.entity.enums.OrderStatus;
 import com.restaurant.rms.entity.enums.OrderType;
+import com.restaurant.rms.service.pricing.PercentageTaxPolicy;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -35,9 +36,9 @@ public class OrderResponse {
     private int statusIndex;
     private OrderType orderType;
     private String notes;
-    /** Pre-tax subtotal (totalAmount ÷ 1.10). */
+    /** Pre-tax subtotal, derived from totalAmount by the standard tax policy. */
     private BigDecimal subtotal;
-    /** 10% tax component. */
+    /** Tax component (totalAmount − subtotal). */
     private BigDecimal taxAmount;
     private BigDecimal totalAmount;
     private String deliveryAddress;
@@ -49,7 +50,7 @@ public class OrderResponse {
 
     public static OrderResponse from(Order order) {
         BigDecimal total    = order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO;
-        BigDecimal subtotal = total.divide(new BigDecimal("1.10"), 2, RoundingMode.HALF_UP);
+        BigDecimal subtotal = PercentageTaxPolicy.STANDARD.subtotalOf(total);
         BigDecimal tax      = total.subtract(subtotal).setScale(2, RoundingMode.HALF_UP);
 
         return OrderResponse.builder()

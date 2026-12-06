@@ -12,6 +12,7 @@ import com.restaurant.rms.exception.ResourceNotFoundException;
 import com.restaurant.rms.repository.*;
 import com.restaurant.rms.service.AuditService;
 import com.restaurant.rms.service.OrderService;
+import com.restaurant.rms.service.pricing.OrderTotalCalculator;
 import com.restaurant.rms.service.support.IngredientStockManager;
 import com.restaurant.rms.websocket.WebSocketEventPublisher;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -35,14 +35,13 @@ import java.util.stream.Collectors;
 @Slf4j
 public class OrderServiceImpl implements OrderService {
 
-    private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
-
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final MenuItemRepository menuItemRepository;
     private final RestaurantTableRepository tableRepository;
     private final UserRepository userRepository;
     private final IngredientStockManager stockManager;
+    private final OrderTotalCalculator totalCalculator;
     private final AuditService auditService;
     private final WebSocketEventPublisher wsPublisher;
 
@@ -277,11 +276,7 @@ public class OrderServiceImpl implements OrderService {
         List<OrderItem> items = order.getItems().isEmpty()
                 ? orderItemRepository.findByOrder(order)
                 : order.getItems();
-        BigDecimal subtotal = items.stream()
-                .map(OrderItem::getLineTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal tax   = subtotal.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
-        order.setTotalAmount(subtotal.add(tax).setScale(2, RoundingMode.HALF_UP));
+        order.setTotalAmount(totalCalculator.total(items));
     }
 
     private void validateTransition(OrderStatus from, OrderStatus to) {

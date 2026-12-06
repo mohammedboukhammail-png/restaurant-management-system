@@ -10,6 +10,8 @@ import com.restaurant.rms.exception.InvalidOperationException;
 import com.restaurant.rms.exception.ResourceNotFoundException;
 import com.restaurant.rms.repository.*;
 import com.restaurant.rms.service.impl.OrderServiceImpl;
+import com.restaurant.rms.service.pricing.OrderTotalCalculator;
+import com.restaurant.rms.service.pricing.PercentageTaxPolicy;
 import com.restaurant.rms.service.support.IngredientStockManager;
 import com.restaurant.rms.util.TestDataFactory;
 import com.restaurant.rms.websocket.WebSocketEventPublisher;
@@ -56,6 +58,7 @@ class OrderServiceTest {
         service = new OrderServiceImpl(orderRepository, orderItemRepository, menuItemRepository,
                 tableRepository, userRepository,
                 new IngredientStockManager(ingredientRepository, inventoryRepository),
+                new OrderTotalCalculator(PercentageTaxPolicy.STANDARD),
                 auditService, wsPublisher);
 
         table    = TestDataFactory.availableTable(1L);
