@@ -31,6 +31,10 @@ class UserDetailsServiceImplTest {
     @Mock
     private UserRepository userRepository;
 
+    /** Brute-force guard checked first by loadUserByUsername; not blocked unless stubbed. */
+    @Mock
+    private LoginAttemptService loginAttemptService;
+
     @InjectMocks
     private UserDetailsServiceImpl service;
 
@@ -113,5 +117,15 @@ class UserDetailsServiceImplTest {
         assertThat(principal.getAuthorities())
                 .extracting("authority")
                 .containsExactly("ROLE_CHEF");
+    }
+
+    @Test
+    @DisplayName("Blocked identifier: throws LockedException without querying the database")
+    void blockedUser_throwsLockedException() {
+        when(loginAttemptService.isBlocked("chef1")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.loadUserByUsername("chef1"))
+                .isInstanceOf(org.springframework.security.authentication.LockedException.class);
+        verifyNoInteractions(userRepository);
     }
 }

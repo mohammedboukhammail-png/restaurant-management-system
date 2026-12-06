@@ -217,7 +217,8 @@ class AuditServiceImplTest {
 
     private HttpServletRequest mockRequest(String remoteAddr, String xForwardedFor) {
         HttpServletRequest req = mock(HttpServletRequest.class);
-        when(req.getRemoteAddr()).thenReturn(remoteAddr);
+        // lenient: not read when an X-Forwarded-For header is present
+        lenient().when(req.getRemoteAddr()).thenReturn(remoteAddr);
         lenient().when(req.getHeader("X-Forwarded-For")).thenReturn(xForwardedFor);
         lenient().when(req.getHeader("X-Real-IP")).thenReturn(null);
         return req;
