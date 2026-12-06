@@ -52,22 +52,10 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderResponse createOrder(CreateOrderRequest request, Long waiterId) {
-        // 1. Validate table
-        RestaurantTable table = null;
-        if (request.getTableId() != null) {
-            table = tableRepository.findById(request.getTableId())
-                    .orElseThrow(() -> new ResourceNotFoundException("RestaurantTable", "id", request.getTableId()));
-            if (table.getStatus() == TableStatus.RESERVED || table.getStatus() == TableStatus.MAINTENANCE) {
-                throw new InvalidOperationException("createOrder",
-                        "table " + table.getTableNumber() + " is " + table.getStatus());
-            }
-        }
-
-        // 2. Validate waiter
+        RestaurantTable table = findUsableTable(request.getTableId());
         User waiter = userRepository.findById(waiterId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", waiterId));
 
-        // 3. Build order shell
         Order order = Order.builder()
                 .table(table)
                 .waiter(waiter)
@@ -80,48 +68,22 @@ public class OrderServiceImpl implements OrderService {
                 .build();
         Order savedOrder = orderRepository.save(order);
 
-        // 4. Validate + create each OrderItem, deduct inventory
         for (OrderItemRequest itemReq : request.getItems()) {
-            MenuItem menuItem = menuItemRepository.findById(itemReq.getMenuItemId())
-                    .orElseThrow(() -> new ResourceNotFoundException("MenuItem", "id", itemReq.getMenuItemId()));
-            if (!menuItem.getIsAvailable()) {
-                throw new InvalidOperationException("createOrder",
-                        "menu item '" + menuItem.getName() + "' is not available");
-            }
-
-            stockManager.consume(menuItem, itemReq.getQuantity());
-
-            OrderItem orderItem = OrderItem.builder()
-                    .order(savedOrder)
-                    .menuItem(menuItem)
-                    .quantity(itemReq.getQuantity())
-                    .unitPrice(menuItem.getPrice())
-                    .specialNotes(itemReq.getSpecialNotes())
-                    .status(OrderItemStatus.PENDING)
-                    .build();
-            orderItemRepository.save(orderItem);
-            savedOrder.getItems().add(orderItem);
+            addLine(savedOrder, itemReq, "createOrder");
         }
-
-        // 5. Set table to OCCUPIED
         if (table != null) {
-            table.setStatus(TableStatus.OCCUPIED);
-            tableRepository.save(table);
+            changeTableStatus(table, TableStatus.OCCUPIED);
         }
 
-        // 6. Recalculate totals
         recalculateTotal(savedOrder);
         savedOrder = orderRepository.save(savedOrder);
 
-        // 7. WebSocket event
         wsPublisher.publishNewOrder(savedOrder);
-
-        // 8. Audit
+        String tableLabel = table != null ? String.valueOf(table.getTableNumber()) : "N/A";
         auditService.log("Order", savedOrder.getId(), AuditAction.CREATE,
-                null, "status=PENDING table=" + (table != null ? table.getTableNumber() : "N/A"));
-
+                null, "status=PENDING table=" + tableLabel);
         log.info("Created order id={} table={} items={}", savedOrder.getId(),
-                table != null ? table.getTableNumber() : "N/A", savedOrder.getItems().size());
+                tableLabel, savedOrder.getItems().size());
         return toResponseWithItems(savedOrder);
     }
 
@@ -143,8 +105,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         if (to.isTerminal() && order.getTable() != null) {
-            order.getTable().setStatus(TableStatus.AVAILABLE);
-            tableRepository.save(order.getTable());
+            changeTableStatus(order.getTable(), TableStatus.AVAILABLE);
         }
 
         order.setStatus(to);
@@ -166,24 +127,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = getOrderOrThrow(orderId);
         assertEditable(order);
 
-        MenuItem menuItem = menuItemRepository.findById(itemReq.getMenuItemId())
-                .orElseThrow(() -> new ResourceNotFoundException("MenuItem", "id", itemReq.getMenuItemId()));
-        if (!menuItem.getIsAvailable()) {
-            throw new InvalidOperationException("addItem", "menu item '" + menuItem.getName() + "' is not available");
-        }
-
-        stockManager.consume(menuItem, itemReq.getQuantity());
-
-        OrderItem orderItem = OrderItem.builder()
-                .order(order)
-                .menuItem(menuItem)
-                .quantity(itemReq.getQuantity())
-                .unitPrice(menuItem.getPrice())
-                .specialNotes(itemReq.getSpecialNotes())
-                .status(OrderItemStatus.PENDING)
-                .build();
-        orderItemRepository.save(orderItem);
-        order.getItems().add(orderItem);
+        addLine(order, itemReq, "addItem");
 
         recalculateTotal(order);
         return toResponseWithItems(orderRepository.save(order));
@@ -247,23 +191,74 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderResponse cancelOrder(Long id, String reason) {
-        OrderStatusUpdateRequest req = new OrderStatusUpdateRequest();
-        req.setStatus(OrderStatus.CANCELLED);
-        req.setReason(reason);
-        return updateOrderStatus(id, req);
+        return changeStatus(id, OrderStatus.CANCELLED, reason);
     }
 
     @Override
     @Transactional
     public OrderResponse completeOrder(Long id) {
-        OrderStatusUpdateRequest req = new OrderStatusUpdateRequest();
-        req.setStatus(OrderStatus.COMPLETED);
-        return updateOrderStatus(id, req);
+        return changeStatus(id, OrderStatus.COMPLETED, null);
     }
 
     // ──────────────────────────────────────────────────────────────────
     //  Private helpers
     // ──────────────────────────────────────────────────────────────────
+
+    private OrderResponse changeStatus(Long id, OrderStatus target, String reason) {
+        OrderStatusUpdateRequest req = new OrderStatusUpdateRequest();
+        req.setStatus(target);
+        req.setReason(reason);
+        return updateOrderStatus(id, req);
+    }
+
+    /** Loads the table and checks that guests can be seated at it; {@code null} for takeaway. */
+    private RestaurantTable findUsableTable(Long tableId) {
+        if (tableId == null) {
+            return null;
+        }
+        RestaurantTable table = tableRepository.findById(tableId)
+                .orElseThrow(() -> new ResourceNotFoundException("RestaurantTable", "id", tableId));
+        if (table.getStatus() == TableStatus.RESERVED || table.getStatus() == TableStatus.MAINTENANCE) {
+            throw new InvalidOperationException("createOrder",
+                    "table " + table.getTableNumber() + " is " + table.getStatus());
+        }
+        return table;
+    }
+
+    /**
+     * Single place where an order line is created: used by both createOrder and
+     * addItemToOrder, which previously each had their own copy of this code.
+     */
+    private void addLine(Order order, OrderItemRequest itemReq, String operation) {
+        MenuItem menuItem = findAvailableMenuItem(itemReq.getMenuItemId(), operation);
+        stockManager.consume(menuItem, itemReq.getQuantity());
+
+        OrderItem orderItem = OrderItem.builder()
+                .order(order)
+                .menuItem(menuItem)
+                .quantity(itemReq.getQuantity())
+                .unitPrice(menuItem.getPrice())
+                .specialNotes(itemReq.getSpecialNotes())
+                .status(OrderItemStatus.PENDING)
+                .build();
+        orderItemRepository.save(orderItem);
+        order.getItems().add(orderItem);
+    }
+
+    private MenuItem findAvailableMenuItem(Long menuItemId, String operation) {
+        MenuItem menuItem = menuItemRepository.findById(menuItemId)
+                .orElseThrow(() -> new ResourceNotFoundException("MenuItem", "id", menuItemId));
+        if (!Boolean.TRUE.equals(menuItem.getIsAvailable())) {
+            throw new InvalidOperationException(operation,
+                    "menu item '" + menuItem.getName() + "' is not available");
+        }
+        return menuItem;
+    }
+
+    private void changeTableStatus(RestaurantTable table, TableStatus status) {
+        table.setStatus(status);
+        tableRepository.save(table);
+    }
 
     private void restoreInventory(Order order) {
         List<OrderItem> items = orderItemRepository.findByOrder(order);
