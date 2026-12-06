@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -94,6 +96,37 @@ public class GlobalExceptionHandler {
         log.warn("Unauthorized operation: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(error(HttpStatus.FORBIDDEN, ex.getMessage(), request));
+    }
+
+    /**
+     * 403 Forbidden — a {@code @PreAuthorize} rule rejected the call.
+     *
+     * <p>Without this handler the catch-all {@link Exception} handler below turned
+     * method-security denials into 500 Internal Server Error.</p>
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+            AccessDeniedException ex, HttpServletRequest request) {
+
+        log.warn("Access denied at {}: {}", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(error(HttpStatus.FORBIDDEN,
+                        "You do not have permission to access this resource.", request));
+    }
+
+    /**
+     * 401 Unauthorized — wrong credentials on {@code POST /api/v1/auth/login}.
+     *
+     * <p>Previously a {@code BadCredentialsException} also fell through to the
+     * catch-all handler and was returned as 500.</p>
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(
+            AuthenticationException ex, HttpServletRequest request) {
+
+        log.warn("Authentication failed at {}: {}", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(error(HttpStatus.UNAUTHORIZED, "Invalid username or password.", request));
     }
 
     // ------------------------------------------------------------------ //
