@@ -45,8 +45,7 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER','WAITER')")
     public String newForm(Model model) {
         model.addAttribute("createOrderRequest", new CreateOrderRequest());
-        model.addAttribute("tables", tableService.findAvailable());
-        model.addAttribute("menuItems", menuItemService.findAll(PageRequest.of(0, 200), null, true, null));
+        populateFormModel(model);
         return "orders/form";
     }
 
@@ -60,7 +59,7 @@ public class OrderController {
                          Model model,
                          RedirectAttributes redirectAttrs) {
         if (result.hasErrors()) {
-            model.addAttribute("tables", tableService.findAvailable());
+            populateFormModel(model);
             return "orders/form";
         }
         try {
@@ -85,5 +84,15 @@ public class OrderController {
     public String detail(@PathVariable Long id, Model model) {
         model.addAttribute("order", orderService.findById(id));
         return "orders/detail";
+    }
+
+    /**
+     * Adds everything the order form needs. Used both when the form is first shown
+     * and when it is shown again after a validation error, which previously left
+     * out the menu items and made the template fail.
+     */
+    private void populateFormModel(Model model) {
+        model.addAttribute("tables", tableService.findAvailable());
+        model.addAttribute("menuItems", menuItemService.findAll(PageRequest.of(0, 200), null, true, null));
     }
 }
