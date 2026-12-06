@@ -27,9 +27,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -38,9 +36,6 @@ import java.util.stream.Collectors;
 public class OrderServiceImpl implements OrderService {
 
     private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
-    private static final Set<OrderStatus> ACTIVE_STATUSES = EnumSet.of(
-            OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PREPARING,
-            OrderStatus.READY, OrderStatus.SERVED);
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
@@ -146,14 +141,11 @@ public class OrderServiceImpl implements OrderService {
 
         validateTransition(from, to);
 
-        // Restore inventory if cancelling after CONFIRMED
-        if (to == OrderStatus.CANCELLED && isAfterConfirmed(from)) {
+        if (to == OrderStatus.CANCELLED && from.isAcceptedByKitchen()) {
             restoreInventory(order);
         }
 
-        // Free table if terminal status reached
-        if ((to == OrderStatus.COMPLETED || to == OrderStatus.CANCELLED)
-                && order.getTable() != null) {
+        if (to.isTerminal() && order.getTable() != null) {
             order.getTable().setStatus(TableStatus.AVAILABLE);
             tableRepository.save(order.getTable());
         }
@@ -319,27 +311,14 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private void validateTransition(OrderStatus from, OrderStatus to) {
-        boolean valid = switch (from) {
-            case PENDING   -> to == OrderStatus.CONFIRMED  || to == OrderStatus.CANCELLED;
-            case CONFIRMED -> to == OrderStatus.PREPARING  || to == OrderStatus.CANCELLED;
-            case PREPARING -> to == OrderStatus.READY      || to == OrderStatus.CANCELLED;
-            case READY     -> to == OrderStatus.SERVED     || to == OrderStatus.CANCELLED;
-            case SERVED    -> to == OrderStatus.COMPLETED  || to == OrderStatus.CANCELLED;
-            default        -> false;
-        };
-        if (!valid) {
+        if (!from.canTransitionTo(to)) {
             throw new InvalidOperationException("updateOrderStatus",
                     "illegal transition " + from + " → " + to);
         }
     }
 
-    private boolean isAfterConfirmed(OrderStatus status) {
-        return status == OrderStatus.CONFIRMED || status == OrderStatus.PREPARING
-                || status == OrderStatus.READY || status == OrderStatus.SERVED;
-    }
-
     private void assertEditable(Order order) {
-        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.CONFIRMED) {
+        if (!order.getStatus().isEditable()) {
             throw new InvalidOperationException("editOrder",
                     "order cannot be edited in status: " + order.getStatus());
         }
